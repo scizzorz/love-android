@@ -180,6 +180,7 @@ dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.2.0'
     implementation 'com.google.oboe:oboe:1.11.0'
+    implementation 'com.google.android.gms:play-services-games-v2:21.0.0'
 }
 
 // We don't even use Kotlin. Why we have to care about it?

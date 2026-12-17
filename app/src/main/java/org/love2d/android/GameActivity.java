@@ -40,6 +40,9 @@ import android.view.WindowManager;
 import androidx.annotation.Keep;
 import androidx.core.app.ActivityCompat;
 
+import com.google.android.gms.games.GamesSignInClient;
+import com.google.android.gms.games.PlayGames;
+
 import org.libsdl.app.SDLActivity;
 
 import java.io.FileNotFoundException;
@@ -62,6 +65,7 @@ public class GameActivity extends SDLActivity {
     private boolean isFused;
     private static volatile String pendingURL = null;
     private static volatile String pendingShareResult = null;
+    private static volatile boolean playGamesSignedIn = false;
 
     private static native void nativeSetDefaultStreamValues(int sampleRate, int framesPerBurst);
 
@@ -128,6 +132,66 @@ public class GameActivity extends SDLActivity {
             sendUriAsDroppedFile(delayedUri);
             delayedUri = null;
         }
+
+        initializePlayGames();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        PlayGames.getGamesSignInClient(this).isAuthenticated().addOnCompleteListener(task ->
+            playGamesSignedIn = task.isSuccessful() && task.getResult().isAuthenticated()
+        );
+    }
+
+    private void initializePlayGames() {
+        GamesSignInClient signInClient = PlayGames.getGamesSignInClient(this);
+        signInClient.isAuthenticated().addOnCompleteListener(task -> {
+            if (task.isSuccessful() && task.getResult().isAuthenticated()) {
+                playGamesSignedIn = true;
+                Log.d(TAG, "Play Games: already signed in");
+            } else {
+                Log.d(TAG, "Play Games: not signed in, attempting sign in");
+                signInClient.signIn().addOnCompleteListener(signInTask -> {
+                    playGamesSignedIn = signInTask.isSuccessful() && signInTask.getResult().isAuthenticated();
+                    Log.d(TAG, "Play Games: sign in " + (playGamesSignedIn ? "successful" : "failed or declined"));
+                });
+            }
+        });
+    }
+
+    @Keep
+    public static boolean isSignedIn() {
+        return playGamesSignedIn;
+    }
+
+    @Keep
+    public static void unlockAchievement(String id) {
+        GameActivity self = (GameActivity) mSingleton;
+        if (self == null || !playGamesSignedIn) return;
+        PlayGames.getAchievementsClient(self).unlock(id);
+    }
+
+    @Keep
+    public static void incrementAchievement(String id, int steps) {
+        GameActivity self = (GameActivity) mSingleton;
+        if (self == null || !playGamesSignedIn) return;
+        PlayGames.getAchievementsClient(self).increment(id, steps);
+    }
+
+    @Keep
+    public static void setAchievementSteps(String id, int steps) {
+        GameActivity self = (GameActivity) mSingleton;
+        if (self == null || !playGamesSignedIn) return;
+        PlayGames.getAchievementsClient(self).setSteps(id, steps);
+    }
+
+    @Keep
+    public static void showAchievements() {
+        GameActivity self = (GameActivity) mSingleton;
+        if (self == null || !playGamesSignedIn) return;
+        PlayGames.getAchievementsClient(self).getAchievementsIntent()
+            .addOnSuccessListener(intent -> self.startActivityForResult(intent, 0));
     }
 
     @Override

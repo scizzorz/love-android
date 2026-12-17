@@ -28,6 +28,7 @@
         android:allowBackup="true"
         android:icon="@drawable/love"
         android:label="${NAME}">
+        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/play_games_app_id" />
         <!-- You don't have to change the activity class unless you have special needs! !-->
         <activity
             android:name="org.love2d.android.GameActivity"
