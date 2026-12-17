@@ -59,6 +59,7 @@ public class GameActivity extends SDLActivity {
     private Uri delayedUri = null;
     private String[] args;
     private boolean isFused;
+    private static volatile String pendingURL = null;
 
     private static native void nativeSetDefaultStreamValues(int sampleRate, int framesPerBurst);
 
@@ -356,9 +357,34 @@ public class GameActivity extends SDLActivity {
         SDLActivity.onNativeDropFile(uri.toString());
     }
 
+    private static boolean isHandledURL(Uri uri) {
+        if (uri == null) return false;
+        if ("mushrooms".equals(uri.getScheme())) return true;
+        if ("https".equals(uri.getScheme())) {
+            String host = uri.getHost();
+            return "mshr.ms".equals(host)
+                || "spilledmushroo.ms".equals(host)
+                || "spilledmushrooms.com".equals(host);
+        }
+        return false;
+    }
+
+    @Keep
+    public static String getPendingURL() {
+        String url = pendingURL;
+        pendingURL = null;
+        return url != null ? url : "";
+    }
+
     private void handleIntent(Intent intent, boolean onCreate) {
         Uri game = intent.getData();
         if (game == null) {
+            return;
+        }
+
+        if (isHandledURL(game)) {
+            Log.d(TAG, "Received URL: " + game);
+            pendingURL = game.toString();
             return;
         }
 
