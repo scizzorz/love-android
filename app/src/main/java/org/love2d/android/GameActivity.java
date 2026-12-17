@@ -52,6 +52,7 @@ import java.util.Map;
 public class GameActivity extends SDLActivity {
     private static final String TAG = "GameActivity";
     public static final int RECORD_AUDIO_REQUEST_CODE = 3;
+    public static final int SHARE_REQUEST_CODE = 4;
 
     protected Vibrator vibrator;
     protected boolean shortEdgesMode;
@@ -60,6 +61,7 @@ public class GameActivity extends SDLActivity {
     private String[] args;
     private boolean isFused;
     private static volatile String pendingURL = null;
+    private static volatile String pendingShareResult = null;
 
     private static native void nativeSetDefaultStreamValues(int sampleRate, int framesPerBurst);
 
@@ -132,6 +134,15 @@ public class GameActivity extends SDLActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handleIntent(intent, false);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == SHARE_REQUEST_CODE) {
+            pendingShareResult = (resultCode == RESULT_OK) ? "1" : "0";
+        } else {
+            super.onActivityResult(requestCode, resultCode, data);
+        }
     }
 
     @Override
@@ -374,6 +385,30 @@ public class GameActivity extends SDLActivity {
         String url = pendingURL;
         pendingURL = null;
         return url != null ? url : "";
+    }
+
+    @Keep
+    public static void showShareSheet(String text, String url) {
+        GameActivity self = (GameActivity) mSingleton;
+        if (self == null) return;
+
+        self.runOnUiThread(() -> {
+            String shareText = text.isEmpty() ? url : (url.isEmpty() ? text : text + "\n" + url);
+            if (shareText.isEmpty()) return;
+
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.setType("text/plain");
+            shareIntent.putExtra(Intent.EXTRA_TEXT, shareText);
+
+            self.startActivityForResult(Intent.createChooser(shareIntent, null), SHARE_REQUEST_CODE);
+        });
+    }
+
+    @Keep
+    public static String getPendingShareResult() {
+        String result = pendingShareResult;
+        pendingShareResult = null;
+        return result != null ? result : "";
     }
 
     private void handleIntent(Intent intent, boolean onCreate) {
